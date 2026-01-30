@@ -1,21 +1,21 @@
+//| mill-version: 1.1.0
+
+package build
+
 import mill._
 import scalalib._
 import scalafmt._
 import publish._
-import $file.common
-
-import $ivy.`de.tototec::de.tobiasroeser.mill.vcs.version::0.4.0`
-import de.tobiasroeser.mill.vcs.version.VcsVersion
 
 object v {
   val scala = "2.13.10"
-  val utest = ivy"com.lihaoyi::utest:0.8.1"
+  val utest = mvn"com.lihaoyi::utest:0.8.1"
 }
 
 object cde extends CDE
 
 trait CDE
-  extends common.CDEModule
+  extends build.CDEModule
     with ScalafmtModule
     with CDEPublishModule {
   override def scalaVersion = v.scala
@@ -24,12 +24,12 @@ trait CDE
 object cdetest extends CDETest
 
 trait CDETest
-  extends common.CDETestModule
+  extends build.CDETestModule
     with ScalafmtModule {
 
   override def scalaVersion = v.scala
 
-  override def millSourcePath = cde.millSourcePath / "tests"
+  override def moduleDir = cde.moduleDir / "tests"
 
   def cdeModule = cde
 
@@ -37,7 +37,27 @@ trait CDETest
 }
 
 trait CDEPublishModule extends PublishModule {
-  def publishVersion = de.tobiasroeser.mill.vcs.version.VcsVersion.vcsState().format()
+  def publishVersion = Task.Input {
+    val describeVersion = {
+      val proc = os.proc("git", "describe", "--tags", "--abbrev=0").call(check = false)
+      Option.when(proc.exitCode == 0)(proc.out.text().trim).filter(_.nonEmpty)
+    }
+
+    val latestTagVersion =
+      os.proc("git", "tag", "--list", "--sort=version:refname")
+        .call()
+        .out
+        .text()
+        .linesIterator
+        .map(_.trim)
+        .filter(_.nonEmpty)
+        .toSeq
+        .lastOption
+
+    describeVersion
+      .orElse(latestTagVersion)
+      .getOrElse(throw new Exception("No git tags found; cannot infer publishVersion."))
+  }
 
   def pomSettings = PomSettings(
     description = artifactName(),

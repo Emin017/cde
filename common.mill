@@ -1,3 +1,5 @@
+package build
+
 import mill._
 import scalalib._
 
@@ -15,11 +17,7 @@ trait CDETestModule
 
   override def moduleDeps = super.moduleDeps ++ Some(cdeModule)
 
-  override def ivyDeps = T(
-    super.ivyDeps() ++ Agg(
-      utestIvy
-    )
-  )
+  override def mvnDeps = super.mvnDeps() ++ Seq(utestIvy)
 
-  override def defaultCommandName() = "test"
+  override def defaultTask() = "test"
 }
